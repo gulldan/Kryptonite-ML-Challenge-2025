@@ -1,0 +1,25 @@
+# Используем образ PyTorch от NVIDIA как базовый для обучения
+FROM nvcr.io/nvidia/pytorch:25.02-py3
+
+# Устанавливаем рабочую директорию
+WORKDIR /app
+
+# Копируем файлы проекта
+COPY requirements.txt .
+COPY pyproject.toml .
+COPY train.py .
+COPY export_onnx.py .
+COPY eer.py .
+
+# Устанавливаем зависимости
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Устанавливаем переменные среды для CUDA
+ENV NVIDIA_VISIBLE_DEVICES all
+ENV NVIDIA_DRIVER_CAPABILITIES compute,utility
+
+# Создаем директорию для чекпоинтов
+RUN mkdir -p /app/checkpoints
+
+# Точка входа для запуска скрипта обучения
+ENTRYPOINT ["python3", "train.py"] 

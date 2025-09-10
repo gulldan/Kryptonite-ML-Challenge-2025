@@ -1,0 +1,83 @@
+[project]
+name = "skryptonit"
+version = "7.7.7"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["onnxruntime-gpu>=1.16.0",
+"numpy==1.26.4",
+"onnxsim>=0.4.1",
+"onnx>=1.16.0",]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.9.10",
+]
+
+[tool.ruff]
+lint.select = ["ALL"]
+
+lint.ignore = ["RUF002", "RUF003", "TRY300","BLE001","TRY400","PTH118","PTH112","PTH107","D100","G004","RUF010","ISC001","COM812","INP001","RUF001"]
+
+lint.unfixable = ["RUF003","RUF001","RUF010", "G004","TRY003","EM101","E712","ERA001", "RET504"]
+
+line-length = 130
+
+exclude = [
+    ".bzr",
+    ".direnv",
+    ".eggs",
+    ".git",
+    ".hg",
+    ".mypy_cache",
+    ".nox",
+    ".pants.d",
+    ".ruff_cache",
+    ".svn",
+    ".tox",
+    ".venv",
+    "__pypackages__",
+    "_build",
+    "buck-out",
+    "build",
+    "dist",
+    "node_modules",
+    "venv",
+    ".idea",
+    "__pycahe__",
+    "tests",
+    "test",
+    "app/protos"
+]
+
+# Assume Python 3.13.
+target-version = "py313"
+# fixable = ["Q"]
+
+
+[tool.ruff.lint.mccabe]
+# Flag errors (`C901`) whenever the complexity level exceeds 5.
+max-complexity = 50
+
+[tool.ruff.lint.pylint]
+max-branches = 50
+max-statements = 150
+max-args = 10
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.format]
+docstring-code-format = true
+
+# Use single quotes for non-triple-quoted strings.
+quote-style = "double"
+
+# Like Black, indent with spaces, rather than tabs.
+indent-style = "space"
+
+# Like Black, respect magic trailing commas.
+skip-magic-trailing-comma = false
+
+# Like Black, automatically detect the appropriate line ending.
+line-ending = "auto"

@@ -1,0 +1,20 @@
+# Используем официальный Python образ как базовый для инференса
+FROM nvcr.io/nvidia/pytorch:25.02-py3
+
+# Устанавливаем рабочую директорию
+WORKDIR /app
+
+# Копируем только необходимые файлы
+COPY predict.py .
+COPY requirements.txt .
+
+# Устанавливаем зависимости для инференса
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Создаем директории для данных и результатов
+RUN mkdir -p /app/checkpoints
+RUN mkdir -p /app/data
+RUN mkdir -p /app/results
+
+# Точка входа для запуска скрипта предсказания
+ENTRYPOINT ["python3", "predict.py"] 
