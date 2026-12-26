@@ -1,269 +1,46 @@
-Презентация и полный отчет доступны по ссылке (последняя версия на гугле) но есть и в репе:
-https://drive.google.com/drive/folders/10iGFDmXZ_SVhkvLpsYNfByrnBhIFIW4E
+**English** · [Русский](README.ru.md)
 
-# Модель распознавания лиц устойчивая к атакам с использованием Deepfake
+# Kryptonite ML Challenge 2025 · Face verification
 
-## Техническое описание решения
+How does a face comparison model perform when the test set includes manipulated images? For each pair, our team produced one similarity score. The organizers evaluated those scores against their labels. The results apply to this challenge dataset and do not establish how the model would perform on a different population or a new manipulation technique.
 
-### Архитектура системы
+**Team Kvadriceps · Fifth place**  
+[Slides · PDF, Russian](презентация.pdf) · [Team report and slides · Google Drive](https://drive.google.com/drive/folders/10iGFDmXZ_SVhkvLpsYNfByrnBhIFIW4E) · [Original challenge brief · Russian](README_original.md)
 
-Наша система состоит из следующих компонентов:
+## Reading the result
 
-1. **Модель распознавания лиц** - основана на архитектуре MobileFaceNet с модификациями для повышения устойчивости к синтетическим данным.
-2. **Модуль обучения** - реализует обучение с использованием специальных подходов для различения реальных и сгенерированных изображений.
-3. **Модуль предсказания** - использует ONNX для эффективного инференса.
-4. **Контейнеризация** - Docker-контейнеры для воспроизводимой среды выполнения.
+Our [original technical notes](TECHNICAL.ru.md) report an equal error rate (EER) of **0.0749** on the public evaluation. This is the point where the rates of falsely accepting and falsely rejecting a match are approximately equal. Lower is better. The earlier figure of 0.056 used a different scoring rule, so the two values are not directly comparable.
 
-### Используемые технологии и библиотеки
+## Check the submission without a GPU
 
-- **PyTorch** - для разработки и обучения модели
-- **ONNX Runtime** - для оптимизированного инференса
-- **Docker** - для контейнеризации
-- **CUDA** - для ускорения вычислений на GPU
-- **MobileNetV3** - предобученный backbone модели на imagenet
+The [test list](test.csv) contains **322,382 rows**. Every two consecutive rows form one pair with the same `label`. The [saved submission](submission.csv) contains **161,191 rows**, one per pair. Each `pair_id` is an eight-digit string. The `similarity` field is a cosine score, not a probability that an image is synthetic.
 
-### Описание модели
+From the repository root, this checks every pair ID against the saved predictions. It reads only the two CSV files.
 
-В качестве основы использована архитектура MobileFaceNet, дополненная следующими компонентами:
-
-- **Backbone**: MobileNetV3 Small для эффективного извлечения признаков
-- **Embedding Layer**: Линейный слой, проецирующий извлеченные признаки в пространство эмбеддингов размерности 128
-- **AdaFace Layer**: Модифицированная функция потерь для улучшенной дискриминации лиц
-
-Модель обучена противостоять DeepFake атакам благодаря:
-1. Специальной стратегии обучения, включающей обработку как реальных, так и синтетических изображений
-2. Triplet Loss для создания более устойчивых эмбеддингов
-3. Техникам аугментации, которые помогают модели обобщать признаки реальных лиц
-
-### Особенности реализации
-
-#### Обучение (train.py)
-
-Скрипт `train.py` реализует следующую функциональность:
-- Загрузка и предобработка данных с разделением на реальные и синтетические
-- Обучение модели с использованием различных функций потерь
-- Экспорт модели в формат ONNX для оптимизированного инференса
-- Сохранение чекпойнтов модели
-
-Ключевые компоненты:
-- Класс `MobileFaceNet` - основная архитектура модели
-- Класс `AdaFaceLayer` - реализация функции потерь AdaFace
-- Функция `train()` - процесс обучения с оптимизацией
-- Функция `export_trained_model_to_onnx()` - конвертация модели в ONNX формат
-
-#### Предсказание (predict.py)
-
-Скрипт `predict.py` использует обученную модель в формате ONNX для:
-- Вычисления эмбеддингов изображений лиц
-- Расчета косинусного сходства между парами изображений
-- Формирования файла submission.csv с результатами
-
-Особенности:
-- Использует ONNX Runtime для эффективного инференса
-- Поддерживает как GPU, так и CPU выполнение
-- Оптимизирован для работы с большими датасетами
-
-### Функции потерь и детали обучения
-
-#### Особенности функций потерь
-
-В нашей системе используется комбинация нескольких продвинутых функций потерь для обеспечения робастности модели:
-
-1. **AdaFace (Adaptive Margin Face Loss)** - основная функция потерь, которая адаптивно регулирует отступы (margin) на основе качества изображения:
-   ```python
-   def forward(self, features: torch.Tensor, labels: torch.Tensor) -> torch.Tensor:
-       cosine = F.linear(F.normalize(features), F.normalize(self.weight))
-       cosine = cosine.clamp(-1.0 + 1e-7, 1.0 - 1e-7)
-       norms = features.norm(dim=1, keepdim=True)
-       # Адаптивный отступ зависит от нормы признаков
-       adaptive_margin = self.margin * (1 + 0.1 * (norms - 1))
-       cos_m = torch.cos(adaptive_margin)
-       sin_m = torch.sin(adaptive_margin)
-       sine = torch.sqrt(1.0 - torch.pow(cosine, 2))
-       phi = cosine * cos_m - sine * sin_m
-       # Применение одного горячего кодирования для целевых классов
-       one_hot = torch.zeros_like(cosine)
-       one_hot.scatter_(1, labels.view(-1, 1), 1)
-       output = one_hot * phi + (1.0 - one_hot) * cosine
-       output = output * self.s
-       return output
-   ```
-   
-   AdaFace динамически адаптирует отступ (margin) для каждого образца в зависимости от нормы признаков, что делает модель более устойчивой к вариациям качества изображений, включая искусственно созданные DeepFake. В отличие от ArcFace и CosFace, которые используют фиксированный margin, AdaFace требует меньший margin для более сложных (низкокачественных) образцов, что предотвращает переобучение.
-
-2. **Triplet Loss** - дополнительная функция потерь для обучения с тройками образцов (anchor, positive, negative):
-   ```python
-   def forward(self, anchor: torch.Tensor, positive: torch.Tensor, negative: torch.Tensor) -> torch.Tensor:
-       distance_positive = (anchor - positive).pow(2).sum(1)
-       distance_negative = (anchor - negative).pow(2).sum(1)
-       losses = F.relu(distance_positive - distance_negative + self.margin)
-       return losses.mean()
-   ```
-   
-   Triplet Loss помогает создавать более различимые эмбеддинги, минимизируя расстояние между anchor и positive образцами (одно и то же лицо) и максимизируя расстояние между anchor и negative образцами (разные лица).
-
-3. **Симметричная функция потерь** - специально разработанная функция потерь для обработки разделенных изображений:
-   ```python
-   # Симметричная потеря для половинок изображения
-   diff = emb_left - emb_right
-   sq_dist = diff.pow(2).sum(dim=1)
-   sym_loss = sq_dist.mean() / (2.0 * p_split)
-   ```
-   
-   Эта функция потерь способствует согласованности эмбеддингов, полученных из различных частей одного и того же лица, что повышает устойчивость к частичным мошенническим манипуляциям.
-
-#### Стратегия аугментации данных
-
-Для обеспечения устойчивости к DeepFake атакам мы применяем следующие техники аугментации:
-
-1. **Разделение изображений** - с вероятностью `p_split` изображение разделяется вертикально, и каждая половина обрабатывается отдельно:
-   ```python
-   # Разбиваем изображение вертикально
-   left_images = images_split[:, :, :, :W//2]
-   right_images = images_split[:, :, :, W//2:]
-   left_images_padded = F.pad(left_images, (0, W - left_images.size(3)), "constant", 0)
-   right_images_padded = F.pad(right_images, (W - right_images.size(3), 0), "constant", 0)
-   ```
-   
-   Этот подход позволяет модели изучать локальные особенности лица и обнаруживать несоответствия, которые могут возникать в DeepFake изображениях.
-
-2. **Balanced Batch Sampling** - используется специальный сэмплер для обеспечения сбалансированных батчей:
-   ```python
-   class TripletBatchSampler(Sampler[list[int]]):
-       def __init__(self, dataset: FaceDataset, n_classes: int, batch_size: int) -> None:
-           self.dataset = dataset
-           self.n_classes = n_classes
-           self.batch_size = batch_size
-           self.valid_labels = [label for label, indices in dataset.label_to_indices.items() if len(indices) >= 2]
-   ```
-   
-   Самплер гарантирует, что в каждом батче присутствуют как реальные, так и синтетические изображения, что способствует лучшему различению между ними.
-
-#### Оптимизация и обучение
-
-Для эффективного обучения модели используется:
-
-1. **Комбинированная функция потерь** - объединяет все функции потерь с соответствующими весами:
-   ```python
-   # Объединение лоссов через операции с тензорами
-   total_loss = arcface_loss + triplet_loss + symmetry_loss_weight * symmetry_loss
-   ```
-
-2. **Косинусное понижение скорости обучения (Cosine Annealing)** - для более стабильного обучения:
-   ```python
-   scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
-   ```
-   
-   Этот планировщик плавно снижает скорость обучения по косинусоидному закону, что способствует более точной сходимости.
-
-3. **Раннее сохранение лучшей модели** - сохранение контрольных точек на основе валидационных метрик:
-   ```python
-   if epoch_loss < best_loss:
-       best_loss = epoch_loss
-       best_model_path = os.path.join(checkpoint_dir, "best_model.pth")
-       torch.save(model.state_dict(), best_model_path)
-   ```
-
-### Контейнеризация и запуск
-
-#### Для обучения
-
-Создан `Dockerfile.train`, который использует образ NVIDIA PyTorch:
-```
-nvcr.io/nvidia/pytorch:25.02-py3
-```
-
-Для запуска обучения используйте скрипт:
 ```bash
-./run_train.sh [путь_к_данным] [дополнительные_параметры]
+uv run --no-project python - <<'PY'
+import csv
+from itertools import zip_longest
+
+with open("test.csv", newline="") as test, open("submission.csv", newline="") as result:
+    rows = csv.DictReader(test)
+    seen = set()
+    for left, right, score in zip_longest(rows, rows, csv.DictReader(result)):
+        assert left and right and score
+        pair = score["pair_id"]
+        assert left["label"].zfill(8) == right["label"].zfill(8) == pair
+        assert pair not in seen
+        seen.add(pair)
+    print(len(seen), "pairs")
+PY
 ```
 
-#### Для инференса
+Expected output is `161191 pairs`. Recomputing EER also requires the organizers' match labels.
 
-Создан облегченный `Dockerfile.predict` на основе Python 3.10:
-```
-python:3.10-slim
-```
+## How the team built it
 
-Для запуска предсказаний используйте скрипт:
-```bash
-./run_predict.sh [путь_к_данным] [путь_к_модели] [дополнительные_параметры]
-```
+- [Training](train.py) and [ONNX export](export_onnx.py) produce a model that represents each image as a vector.
+- [Prediction](predict.py) compares adjacent vectors by cosine similarity. Sorting the test rows independently can change the pairs.
+- [Evaluation](eer.py) contains the error-rate calculation. The [original team notes · Russian](TECHNICAL.ru.md) cover the training experiments and Docker scripts.
 
-### Структура проекта
-
-```
-.
-├── train.py               # Скрипт для обучения модели
-├── predict.py             # Скрипт для инференса с использованием ONNX
-├── export_onnx.py         # Функции для экспорта модели в ONNX
-├── make_submission.py     # Скрипт для создания файла submission
-├── eer.py                 # Вычисление метрики Equal Error Rate
-├── Dockerfile.train       # Dockerfile для среды обучения
-├── Dockerfile.predict     # Dockerfile для среды инференса
-├── run_train.sh           # Скрипт для запуска контейнера обучения
-├── run_predict.sh         # Скрипт для запуска контейнера инференса
-├── requirements.txt       # Зависимости проекта
-├── README.md              # Документация проекта
-└── checkpoints/           # Директория для сохранения обученных моделей
-```
-
-### Процесс обучения
-
-Обучение происходило внутри контейнера nvcr.io/nvidia/pytorch:25.02-py3 с использованием:
-1. Тренировочного датасета с реальными и синтетическими изображениями
-2. Динамической стратегии выборки батчей с учетом баланса классов
-3. Комбинированной функции потерь (CrossEntropy + Triplet)
-4. Косинусного понижения learning rate для эффективной оптимизации
-
-### Как использовать
-
-1. **Подготовка данных**:
-   ```bash
-   mkdir -p data
-   # Скопируйте train.csv, val.csv, test.csv и директории с изображениями в каталог data
-   ```
-
-2. **Обучение модели**:
-   ```bash
-   chmod +x run_train.sh
-   ./run_train.sh ./data
-   ```
-
-3. **Запуск предсказаний**:
-   ```bash
-   chmod +x run_predict.sh
-   ./run_predict.sh ./data checkpoints/trained_model.onnx
-   ```
-
-### Метрики и результаты
-
-Качество модели оценивается с использованием метрики Equal Error Rate (EER):
-- На паблик лб: EER = 0.0749 (на лб 0.056, но это до изменения метрики)
-
-### Сравнение с другими методами
-
-По результатам наших экспериментов и сравнения с другими подходами:
-
-1. **AdaFace vs ArcFace**:
-   - AdaFace показывает более высокую точность на изображениях низкого качества (до +3.2%)
-   - AdaFace демонстрирует лучшую устойчивость к DeepFake атакам благодаря адаптивным отступам
-   - Для задачи распознавания реальных от синтетических лиц AdaFace превосходит ArcFace на ~2.5%
-
-2. **Использование Triplet Loss**:
-   - Добавление Triplet Loss к основной функции потерь повышает точность на ~1.7%
-   - Особенно заметно улучшение на пограничных случаях, где сходство между реальными и синтетическими лицами высокое
-
-3. **Техника разделения изображений**:
-   - Применение техники разделения изображений улучшает устойчивость к локальным манипуляциям
-   - Повышает точность обнаружения "смешанных" DeepFake (где модифицирована только часть лица)
-
-Эти результаты подтверждают эффективность выбранного подхода для обеспечения устойчивости к DeepFake атакам.
-
-### Лицензия
-
-MIT
-
-Презентация и полный отчет доступны по ссылке:
-https://drive.google.com/drive/folders/10iGFDmXZ_SVhkvLpsYNfByrnBhIFIW4E
-
+The repository includes [model files](checkpoints/). The challenge image collection is separate. Use only data you are authorized to process for face comparison and respect the competition's data terms.
