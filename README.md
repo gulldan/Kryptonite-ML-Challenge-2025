@@ -4,8 +4,11 @@
 
 How does a face comparison model perform when the test set includes manipulated images? For each pair, our team produced one similarity score. The organizers evaluated those scores against their labels. The results apply to this challenge dataset and do not establish how the model would perform on a different population or a new manipulation technique.
 
-**Team Kvadriceps · Fifth place**  
-[Slides · PDF, Russian](презентация.pdf) · [Team report and slides · Google Drive](https://drive.google.com/drive/folders/10iGFDmXZ_SVhkvLpsYNfByrnBhIFIW4E) · [Original challenge brief · Russian](README_original.md)
+**Team Kvadriceps · Fifth place**
+
+![Distribution of cosine scores for the submitted pairs. The largest group contains 53,009 pairs with scores of 0.995 or higher.](docs/preview/scores-en.png)
+
+In the [submitted CSV](submission.csv), **53,009 of 161,191 pairs** scored at least 0.995. Each bar spans 0.005. The last includes values just over 1 from the file. This chart shows how the model scored pairs. Measuring errors requires the labels held by the organizers.
 
 ## Reading the result
 
@@ -44,3 +47,5 @@ Expected output is `161191 pairs`. Recomputing EER also requires the organizers'
 - [Evaluation](eer.py) contains the error-rate calculation. The [original team notes · Russian](TECHNICAL.ru.md) cover the training experiments and Docker scripts.
 
 The repository includes [model files](checkpoints/). The challenge image collection is separate. Use only data you are authorized to process for face comparison and respect the competition's data terms.
+
+[Slides · PDF, Russian](презентация.pdf) · [Team report and slides · Google Drive](https://drive.google.com/drive/folders/10iGFDmXZ_SVhkvLpsYNfByrnBhIFIW4E) · [Original challenge brief · Russian](README_original.md)
