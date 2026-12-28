@@ -6,6 +6,8 @@ How does a face comparison model perform when the test set includes manipulated 
 
 **Team Kvadriceps · Fifth place**
 
+Maksim Kleshchenok worked on MLOps. [Team roles on slide 2](https://github.com/gulldan/Kryptonite-ML-Challenge-2025/blob/84065cfba71cd4848a1a45c188715b380aba28fb/%D0%BF%D1%80%D0%B5%D0%B7%D0%B5%D0%BD%D1%82%D0%B0%D1%86%D0%B8%D1%8F.pdf#page=2)
+
 ![Distribution of cosine scores for the submitted pairs. The largest group contains 53,009 pairs with scores of 0.995 or higher.](docs/preview/scores-en.png)
 
 In the [submitted CSV](submission.csv), **53,009 of 161,191 pairs** scored at least 0.995. Each bar spans 0.005. The last includes values just over 1 from the file. This chart shows how the model scored pairs. Measuring errors requires the labels held by the organizers.
